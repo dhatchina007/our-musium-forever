@@ -149,7 +149,7 @@ io.on('connection', (socket) => {
     const elapsed = p.last ? Math.max(0.065, (now - p.last) / 1000) : 0.25;
     const distance = Math.hypot(nx - p.x, nz - p.z);
     // Reject teleporting and implausible movement instead of silently clamping it.
-    if (distance > moveSpeedLimit * elapsed + 1.25 || Math.abs(ny - p.y) > 4) return;
+    if (!(p.free > now) && (distance > moveSpeedLimit * elapsed + 1.25 || Math.abs(ny - p.y) > 4)) return; // p.free: short window when the proposal moves both players to the pavilion
     Object.assign(p, { x: nx, y: ny, z: nz, r: nr, last: now });
     room.pos[role] = { x: p.x, y: p.y, z: p.z };
     save();
@@ -196,7 +196,7 @@ io.on('connection', (socket) => {
     if (!me() || !room.players[other()]) return;
     if (m?.t === 'ask' && role === 'male' && !room.prop) { room.prop = 'pending'; toRole('female', 'prop', { t: 'ask' }); }
     else if (m?.t === 'reply' && role === 'female' && room.prop === 'pending') {
-      if (m.accept) { room.prop = 'active'; io.to(roomId).emit('prop', { t: 'start' }); }
+      if (m.accept) { room.prop = 'active'; for (const r of ['male', 'female']) if (room.players[r]) room.players[r].free = Date.now() + 4000; io.to(roomId).emit('prop', { t: 'start' }); }
       else { room.prop = null; toRole('male', 'prop', { t: 'declined' }); }
     } else if (m?.t === 'answer' && role === 'female' && room.prop === 'active') { room.prop = null; io.to(roomId).emit('prop', { t: 'answer', yes: !!m.yes }); }
   });
